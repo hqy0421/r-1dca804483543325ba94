@@ -16,7 +16,8 @@ def find_event(room, event_id):
 
 def review(room, audio_events):
     return [
-        {"number": take["number"], "status": take["status"], "entries": [
+        {"number": take["number"], "status": take["status"], "ending": take.get("ending"),
+         "entries": [
             dict(event, audio="cue" if event["kind"] == "partner"
                  else "recording" if event["id"] in audio_events else None)
             for event in take["events"]

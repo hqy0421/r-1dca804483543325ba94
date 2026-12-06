@@ -30,7 +30,7 @@ def levels(scene):
     groups = {}
     completed = set()
     layer = 0
-    while allowed := scene.available(completed):
+    while allowed := scene.planning_available(completed):
         for row in allowed:
             groups[row.id] = layer
             completed.add(row.id)
@@ -103,6 +103,9 @@ def take_notes(take, reviewer, heading, comments):
         data.append((index, row.get("line_id"), "对手" if row["kind"] == "partner" else "演员", text,
                      row.get("audio") or "无关联声音"))
     summary = "<p>复盘人 " + escape(worker) + " · 第 " + str(take["number"]) + " 遍 · " + str(with_audio) + " 条可回听</p>"
+    chosen = take.get("ending")
+    if chosen:
+        summary += "<p>本遍结尾：" + escape(chosen) + "</p>"
     return _page(title, summary + "<p>" + escape(note) + "</p>" +
                  _rows(("实际顺序", "关联台词", "交棒来源", "实际记录", "声音"), data) +
                  '<p class="sign">下一次桌读复盘安排</p>')

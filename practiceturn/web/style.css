@@ -23,6 +23,9 @@ button:disabled { opacity: .5; cursor: default; }
 textarea { resize: vertical; max-width: 100%; }
 #partners button, #matches button { display: block; margin-bottom: 6px; }
 #matches, #recording-status, #pending-audio { margin-top: 12px; }
+#ending-choice { margin: 14px 0; padding: 14px; border: 1px dashed var(--accent); border-radius: 10px; }
+.ending-note { color: #bdd0ca; margin-bottom: 8px; }
+#ending-buttons button { font-weight: 700 }
 details { border-top: 1px solid var(--line); padding: 8px 0; }
 summary { cursor: pointer; }
 ol { padding-inline-start: 24px; }

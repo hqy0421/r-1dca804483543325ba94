@@ -99,12 +99,15 @@ function renderReview(takes) {
   const review = byId("review");
   const open = new Set(Array.from(review.querySelectorAll("details[open]"), item => item.dataset.take));
   review.replaceChildren();
+  const sceneEndings = new Map((selectedScene()?.endings ?? []).map(ending => [ending.id, ending.title]));
   for (const take of [...takes].reverse()) {
     const panel = document.createElement("details");
     panel.dataset.take = take.number;
     panel.open = take.number === room.take || open.has(String(take.number));
     const title = document.createElement("summary");
-    title.textContent = "第 " + take.number + " 次 · " + labels[take.status] + " · " + take.entries.length + " 句";
+    const ending = take.ending ? " · " + (sceneEndings.get(take.ending) ?? take.ending) : "";
+    title.textContent = "第 " + take.number + " 次 · " + labels[take.status] + ending
+      + " · " + take.entries.length + " 句";
     const list = document.createElement("ol");
     for (const entry of take.entries) {
       const row = document.createElement("li");
@@ -139,9 +142,40 @@ function loadHint() {
   byId("hint").value = line ? room.hint_overrides[key] ?? line.hint : "";
 }
 
+function renderEndingChoice(scene) {
+  const panel = byId("ending-choice");
+  const endings = scene.endings ?? [];
+  if (!endings.length) {
+    panel.hidden = true;
+    return;
+  }
+  if (room.ending) {
+    const chosen = endings.find(ending => ending.id === room.ending);
+    panel.hidden = false;
+    byId("ending-status").textContent = "这一遍采用：" + (chosen?.title ?? room.ending)
+      + "。下一遍从场首重演后可换。";
+    byId("ending-buttons").replaceChildren();
+    return;
+  }
+  panel.hidden = !room.ending_open;
+  byId("ending-status").textContent = room.ending_open
+    ? "共同开场已走完，请导演选定这一遍的结尾。"
+    : "共同开场走完后，在这里选这一遍的结尾。";
+  byId("ending-buttons").replaceChildren(...endings.map(ending => {
+    const choice = button(ending.title, guarded(async () => {
+      await mutate("choose", {ending: ending.id});
+      await render();
+      show("已选" + ending.title + "，只显示该演法的台词和对手。");
+    }));
+    choice.disabled = room.status !== "active";
+    return choice;
+  }));
+}
+
 async function render() {
   byId("desk").hidden = false;
   const scene = selectedScene();
+  renderEndingChoice(scene);
   byId("take").textContent = scene.title + " · 第 " + room.take + " 次 · " + labels[room.status];
   byId("pause").textContent = room.status === "paused" ? "继续" : "暂停";
   byId("pause").disabled = !["active", "paused"].includes(room.status);
@@ -154,22 +188,27 @@ async function render() {
     byId("matches").replaceChildren();
   })));
   const partners = room.available.filter(line => line.role !== room.role);
-  byId("partners").replaceChildren(...partners.map(line => button(
-    "播放 " + line.role + " · " + (line.hint || line.text),
-    guarded(async () => {
-      const event = await mutate("partner", {line_id: line.id});
-      silence();
-      cuePlayer.src = roomPath() + "/audio/" + event.id;
-      const played = cuePlayer.play().then(() => true, () => false);
-      cueVoice(event.hint || event.text);
-      await render();
-      show(await played ? "已接对手句 " + event.line_id : "浏览器未播放提示音。可在历次回听中重试。");
-    })
-  )));
-  if (!partners.length) byId("partners").textContent = "当前没有可接的对手句。";
+  byId("partners").replaceChildren();
+  if (!partners.length) {
+    byId("partners").textContent = "当前没有可接的对手句。";
+  } else {
+    byId("partners").append(...partners.map(line => button(
+      "播放 " + line.role + " · " + (line.hint || line.text),
+      guarded(async () => {
+        const event = await mutate("partner", {line_id: line.id});
+        silence();
+        cuePlayer.src = roomPath() + "/audio/" + event.id;
+        const played = cuePlayer.play().then(() => true, () => false);
+        cueVoice(event.hint || event.text);
+        await render();
+        show(await played ? "已接对手句 " + event.line_id : "浏览器未播放提示音。可在历次回听中重试。");
+      })
+    )));
+  }
   const hintSelect = byId("hint-line");
   const previous = hintSelect.value;
-  hintSelect.replaceChildren(...scene.lines.filter(line => line.role !== room.role)
+  hintSelect.replaceChildren(...scene.lines.filter(line =>
+    line.role !== room.role && (!line.ending || line.ending === room.ending))
     .map(line => new Option(line.role + " · " + line.text, line.id)));
   if ([...hintSelect.options].some(option => option.value === previous)) hintSelect.value = previous;
   hintSelect.disabled = !hintSelect.options.length;

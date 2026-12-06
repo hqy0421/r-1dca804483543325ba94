@@ -9,6 +9,10 @@
     {
       "id": "jetty",
       "title": "码头 · 等回信",
+      "endings": [
+        {"id": "aboard", "title": "上船结尾"},
+        {"id": "ashore", "title": "留岸结尾"}
+      ],
       "lines": [
         {
           "id": "lamp-in",
@@ -83,16 +87,69 @@
           "hint": "现在过来，踩木板中间。"
         },
         {
-          "id": "step",
-          "role": "灯塔员",
-          "text": "我过来了。",
+          "id": "aboard-call",
+          "role": "船工",
+          "text": "抓稳绳头，我拉你上来。",
           "variants": [
-            "我来了"
+            "抓稳绳头拉你上来"
           ],
           "after": [
             "cross"
           ],
+          "ending": "aboard",
+          "hint": "抓稳绳头，我拉你上来。"
+        },
+        {
+          "id": "aboard-step",
+          "role": "灯塔员",
+          "text": "我上船了。",
+          "variants": [
+            "上船了"
+          ],
+          "after": [
+            "aboard-call"
+          ],
+          "ending": "aboard",
           "hint": ""
+        },
+        {
+          "id": "ashore-call",
+          "role": "报时员",
+          "text": "末班船赶不上了，明早再来。",
+          "variants": [
+            "赶不上了明早再来"
+          ],
+          "after": [
+            "cross"
+          ],
+          "ending": "ashore",
+          "hint": "末班船赶不上了，明早再来。"
+        },
+        {
+          "id": "ashore-wait",
+          "role": "灯塔员",
+          "text": "那我在岸上等到天亮。",
+          "variants": [
+            "我等到天亮"
+          ],
+          "after": [
+            "ashore-call"
+          ],
+          "ending": "ashore",
+          "hint": ""
+        },
+        {
+          "id": "last-bell",
+          "role": "船工",
+          "text": "灯替我留着，回信我带着。",
+          "variants": [
+            "灯替我留着回信我带着"
+          ],
+          "after": [
+            "aboard-step",
+            "ashore-wait"
+          ],
+          "hint": "灯替我留着，回信我带着。"
         }
       ]
     },

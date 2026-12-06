@@ -30,20 +30,30 @@ class Rehearsal:
 
     def new_take(self, number):
         return {"number": number, "status": "active", "started": self.clock(),
-                "paused_at": None, "paused_total": 0, "events": []}
+                "paused_at": None, "paused_total": 0, "ending": None, "events": []}
 
     def available(self, room):
         take = room["takes"][-1]
         scene = self.script.scene(room["scene"])
         if take["status"] != "active":
             return ()
-        return scene.available({event["line_id"] for event in take["events"]})
+        return tuple(scene.available({event["line_id"] for event in take["events"]},
+                                     take.get("ending")))
+
+    def ending_open(self, room):
+        take = room["takes"][-1]
+        scene = self.script.scene(room["scene"])
+        if not scene.endings or take["status"] != "active" or take.get("ending") is not None:
+            return False
+        completed = {event["line_id"] for event in take["events"]}
+        return any(line.ending is not None for line in scene.planning_available(completed))
 
     def view(self, room):
         current = room["takes"][-1]
         return {
             "id": room["id"], "revision": room["revision"], "scene": room["scene"],
             "role": room["role"], "status": current["status"], "take": current["number"],
+            "ending": current.get("ending"), "ending_open": self.ending_open(room),
             "available": [
                 {"id": line.id, "role": line.role, "text": line.text,
                  "hint": room["hints"].get(line.id, line.hint)}
@@ -73,8 +83,12 @@ class Rehearsal:
             "hint": room["hints"].get(line.id, line.hint) if reading is None else None,
         }
         events.append(event)
-        if len(events) == len(self.script.scene(room["scene"]).lines):
-            take["status"] = "finished"
+        scene = self.script.scene(room["scene"])
+        choice = take.get("ending")
+        if not scene.endings or choice is not None:
+            reachable = {line.id for line in scene.reachable(choice)}
+            if reachable and reachable <= {row["line_id"] for row in events}:
+                take["status"] = "finished"
         return event
 
     def apply(self, room, action, data):
@@ -94,6 +108,18 @@ class Rehearsal:
             if line.role == room["role"] or not isinstance(hint, str) or len(hint) > 180:
                 raise ValueError("仅可修订对手提示，长度最多 180 字。")
             room["hints"][line.id] = hint.strip()
+        elif action == "choose":
+            scene = self.script.scene(room["scene"])
+            if not scene.endings:
+                raise Conflict("本场没有可选的结尾。")
+            if current.get("ending") is not None:
+                raise Conflict("这一遍已经选定结尾，重演时才能换。")
+            choice = data.get("ending")
+            if not any(ending["id"] == choice for ending in scene.endings):
+                raise ValueError("请在两种结尾中选一个。")
+            if not self.ending_open(room):
+                raise Conflict("共同开场走完后才能选结尾。")
+            current["ending"] = choice
         elif action in {"confirm", "partner"}:
             key = data.get("line_id")
             ready = {line.id: line for line in self.available(room)}
